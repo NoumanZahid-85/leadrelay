@@ -1,83 +1,36 @@
-<div align="center">
-
 # LeadRelay
 
-### A missed call should still have a next step.
+**Turn missed calls into booked visits.**
 
-Capture the enquiry. Send the follow-up. Stop when the customer responds.
+When your team is out on a job, the next caller still needs an answer. LeadRelay shows how a service business can respond, collect the details and pass a conversation to a person when it matters.
 
-**[Try the live demo](https://leadrelay.172-198-142-47.sslip.io)**
+## [Try the interactive demo →](https://leadrelay.172-198-142-47.sslip.io/)
 
-</div>
+No sign-up required. Choose a plumbing, HVAC or cleaning business and see the conversation from both sides.
 
-![LeadRelay missed-call follow-up dashboard](docs/assets/leadrelay-preview.png)
+### Try it in one minute
 
-## Keep the conversation moving
+1. **Recover a missed call.** In the inbox, select **Book a visit** and press **Play**. Watch the customer confirm a time and the reminder disappear.
+2. **Talk to the receptionist.** Open **Demo studio** and ask “What are your hours?” or “How much does a visit cost?”
+3. **Bring in a person.** Type “I want to speak to a person.” Read the summary, select **Take over** and send a reply as the dispatcher.
+4. **Make it yours.** In **Settings**, change the business name, greeting, service area and pricing answer. Save and start a new chat.
 
-When a call goes unanswered, someone still needs to follow up. LeadRelay gives
-each enquiry a clear path—without continuing to chase a customer who has replied.
+### What your team can see
 
-| Capture | Follow up | Know when to stop |
-| --- | --- | --- |
-| Keep the enquiry and its status together. | Send the first response and queue one reminder. | Cancel the reminder after a reply, booking or opt-out. |
+| When a customer… | Your team sees… |
+| --- | --- |
+| Misses a connection | A callback opportunity in the inbox |
+| Replies to a message | The conversation and a canceled reminder |
+| Asks for a person | The request, recent messages and assigned dispatcher |
+| Confirms a time | A sample booking and an optional Google Calendar draft |
+| Opts out | A clear stop on further messages |
 
-## How the service works
+### A setup tailored to your business
 
-```mermaid
-flowchart LR
-    A["Missed call<br/>or website enquiry"] --> B["Enquiry saved"]
-    B --> C["First follow-up"]
-    C --> D{"Customer responds?"}
-    D -->|"Reply, book or opt out"| E["Follow-up stops"]
-    D -->|"No response"| F["One reminder"]
-    B -. "Needs staff attention" .-> G["Staff review<br/>No automatic message"]
+The **$1,100 single-location setup** includes a branded greeting, approved answers, a follow-up sequence, staff handoff, booking configuration, testing and team training. We confirm compatibility with your existing services before you commit. Ongoing service fees and custom integrations are separate.
 
-    classDef entry fill:#ffe4d2,stroke:#eaa47a,color:#29211c
-    classDef action fill:#eef2f6,stroke:#b8c4d0,color:#1c2936
-    classDef success fill:#e1f3e8,stroke:#80b695,color:#173d28
-    classDef decision fill:#fff5dd,stroke:#d6b96f,color:#493b18
-    class A entry
-    class B,C,F,G action
-    class D decision
-    class E success
-```
+### Before you start
 
-The customer-facing flow stays simple: an enquiry is saved, an eligible customer
-receives a follow-up, and a response stops further chasing. Enquiries that need
-attention are left for staff instead of receiving an automatic message.
+Use fictional information. The demo simulates conversations and appointments. It sends no texts or emails, and it does not dispatch a technician. Opening a calendar draft leaves the demo. Only save it if you want a sample event on your calendar.
 
-## See it for yourself
-
-1. Open the demo and choose **Example** for an instant preview, or **Backend demo**
-   for the connected service.
-2. Select **Simulate call** to see an enquiry enter the follow-up flow.
-3. Select **Reply** and watch the pending reminder change to **Follow-up stopped**.
-
-No account is needed. Example mode works locally in the page; Backend demo uses
-the deployed service. A cold start can make the first connected request slower.
-
-## What you can see
-
-- **A clear status:** follow the enquiry from acceptance to follow-up or staff review.
-- **Controlled follow-up:** one reminder, cancelled when the customer responds.
-- **No duplicate chasing:** repeated demo events reuse the existing enquiry.
-- **Visible recovery:** temporary CRM failures can retry; uncertain sends need confirmation.
-- **Customer control:** reply, booking, opt-out and staff takeover stop pending work.
-
-## Demo scope
-
-This is a working reference application using **synthetic enquiries, messages,
-CRM records and bookings**. It does not call or text real customers or book a real
-calendar. Real telephone, messaging and CRM connections—and the business's consent
-and availability rules—must be configured before customer use.
-
-The connected service needs its hosting and automation online. When those services
-are deliberately paused, live follow-up is unavailable.
-
-<div align="center">
-
-**[Open LeadRelay](https://leadrelay.172-198-142-47.sslip.io)**
-
-[Verification](docs/VERIFICATION.md) · [Operator guide](docs/OPERATIONS.md) · [Credits](docs/CREDITS.md)
-
-</div>
+[Open LeadRelay](https://leadrelay.172-198-142-47.sslip.io/)
