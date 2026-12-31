@@ -1,27 +1,31 @@
 # Verification
 
-The client handover is being checked against both the source and deployed demo.
-Results below distinguish verified behavior from operational limits; this is not
-a claim that every possible failure has been eliminated.
+Verified against the source and deployed demo on 31 December 2026. Results below
+describe the checks completed and their limits.
 
 ## Source checks
 
-- Backend and workflow contracts: 32 checks passed; PostgreSQL-only checks are
-  skipped in the SQLite run.
-- PostgreSQL: 37 checks passed, including concurrent duplicates, delivery versus
+- PostgreSQL: 38 checks passed, including backend and workflow contracts,
+  concurrent duplicates, delivery versus
   suppression, migrated schema and rollback recovery.
-- A new regression check passes for delayed n8n acknowledgement and bounded batch
-  dispatch. The acknowledgement timeout was extended after the live batch check.
+- Delayed n8n acknowledgement and bounded batch dispatch have regression coverage.
 - Frontend formatting, TypeScript and production build passed.
-- The initial browser run stalled. Verification is being repeated with the
-  Playwright-managed Chromium version rather than an independently updated browser.
+- Browser verification is incomplete: the current run encountered timeouts,
+  including mobile interaction and accessibility scenarios. Several responsive
+  widths passed, but a clean 70-check browser result is not confirmed.
 
 ## Live checks
 
-Verified: dashboard/API HTTPS, capability enforcement, unsigned webhook rejection,
-duplicate/conflicting event handling, reply suppression and an idempotent signed
-booking callback. The extended scenario batch exposed a timing limit in webhook
-acknowledgement; affected scenarios are being rechecked after the bounded timeout fix.
+**17 live checks passed across eight synthetic sessions**, with no failed checks:
+
+- Dashboard/API HTTPS, capability enforcement and unsigned webhook rejection.
+- Duplicate/conflicting event handling without disclosing session capabilities.
+- Reply suppression, including after the reminder due time.
+- Idempotent signed booking callback and cancellation of pending work.
+- No-consent and permanent CRM failure paths without an automatic send.
+- Transient and rate-limited CRM recovery bounded to three attempts.
+- Uncertain-send reconciliation without retry, and opt-out suppression.
+- Exactly one initial message and one due reminder for an eligible enquiry.
 
 ## Boundaries
 
