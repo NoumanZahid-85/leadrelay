@@ -1,0 +1,75 @@
+name: leadrelay-disposable
+networks:
+  default:
+    internal: true
+x-app: &app
+  build: ../backend
+  volumes:
+    - ./runtime.py:/app/runtime.py:ro
+  environment: &shared
+    BUSINESS_ID: fictional-shop
+    DATABASE_URL: postgresql+psycopg://stage:${LR_PASSWORD:?use local.py}@db/stage
+    N8N_SIGNING_KEY: ${LR_OUT:?use local.py}
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: stage
+      POSTGRES_PASSWORD: ${LR_PASSWORD:?use local.py}
+    tmpfs:
+      - /var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "stage", "-h", "127.0.0.1"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  api:
+    <<: *app
+    environment:
+      <<: *shared
+      INTERNAL_SIGNING_KEY: ${LR_IN:?use local.py}
+      INTAKE_KEY: ${LR_SOURCE:?use local.py}
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - ./runtime.py:/app/runtime.py:ro
+      - ./local.py:/app/local.py:ro
+    command: ["sh", "-ec", "alembic upgrade head && exec uvicorn runtime:application --factory --host 0.0.0.0 --port 8000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  worker:
+    <<: *app
+    command: ["python", "runtime.py"]
+    depends_on:
+      api:
+        condition: service_healthy
+  n8n:
+    image: docker.n8n.io/n8nio/n8n:3.7.9
+    tmpfs:
+      - /home/node/.n8n:uid=1000,gid=1000
+    volumes:
+      - ./ingest.json:/tmp/ingest.json:ro
+    environment:
+      LEADRELAY_INTERNAL_SIGNING_KEY: ${LR_IN:?use local.py}
+      LEADRELAY_N8N_SIGNING_KEY: ${LR_OUT:?use local.py}
+      N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"
+      NODE_FUNCTION_ALLOW_BUILTIN: crypto
+      N8N_DIAGNOSTICS_ENABLED: "false"
+      N8N_VERSION_NOTIFICATIONS_ENABLED: "false"
+      N8N_TEMPLATES_ENABLED: "false"
+      N8N_RUNNERS_MODE: internal
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5678/healthz/readiness').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 4s
+      timeout: 4s
+      retries: 35
+    entrypoint: ["sh", "-ec"]
+    command:
+      - |
+        n8n import:workflow --input=/tmp/ingest.json
+        n8n publish:workflow --id=LeadRelayLocal01
+        exec n8n start

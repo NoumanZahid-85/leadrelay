@@ -1,0 +1,345 @@
+{
+  "name": "LeadRelay local mock",
+  "active": false,
+  "nodes": [
+    {
+      "id": "33a4872c-4263-547a-85ef-671007d2f1b7",
+      "name": "Signed webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "leadrelay-ingest",
+        "responseMode": "responseNode",
+        "options": {
+          "rawBody": true
+        }
+      },
+      "webhookId": "5a04b4a8-df2d-5499-935b-1dfd9babbb84"
+    },
+    {
+      "id": "0254a5f2-9664-53d9-8de6-c71a0f5c0a5e",
+      "name": "Verify raw signature",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const crypto = require('crypto');\nconst item = $input.first();\nconst key = $env.LEADRELAY_N8N_SIGNING_KEY;\nif (!key || key.length < 32) throw new Error('LeadRelay signing configuration missing');\nlet raw;\ntry { raw = await this.helpers.getBinaryDataBuffer(0, 'data'); }\ncatch { return [{json: {valid: false}}]; }\nconst headers = item.json.headers || {};\nconst stamp = headers['x-leadrelay-timestamp'];\nconst event = headers['x-leadrelay-event'];\nconst signature = headers['x-leadrelay-signature'];\nconst uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;\nif (raw.length > 4096 || !/^\\d{1,12}$/.test(stamp || '') || !uuid.test(event || '') ||\n    Math.abs(Math.floor(Date.now()/1000) - Number(stamp)) > 300 ||\n    !/^v1=[0-9a-f]{64}$/.test(signature || '')) return [{json: {valid: false}}];\nconst message = Buffer.concat([Buffer.from(['v1', 'POST', \"/webhook/leadrelay-ingest\", stamp, event, ''].join('\\n')), raw]);\nconst expected = 'v1=' + crypto.createHmac('sha256', key).update(message).digest('hex');\nif (!crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(signature))) return [{json: {valid: false}}];\nlet body;\ntry { body = JSON.parse(raw.toString('utf8')); } catch { return [{json: {valid: false}}]; }\nif (!body || Array.isArray(body) || typeof body !== 'object') return [{json: {valid: false}}];\nif (!uuid.test(body.job_id || '') || !uuid.test(body.lead_id || '') || Object.keys(body).some(k => !['job_id','lead_id'].includes(k))) return [{json: {valid:false}}];\nreturn [{json: {valid: true, ...body, inbound_event_id: event}}];"
+      }
+    },
+    {
+      "id": "2a4636e5-39e1-5a04-8660-748fd62af55d",
+      "name": "Valid signature",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        480,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "test",
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "b1dc9dd7-8165-5b64-be1c-dd0316dec286",
+      "name": "Reject request",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        720,
+        250
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\"detail\":\"Invalid signed request\"}",
+        "options": {
+          "responseCode": 401
+        }
+      }
+    },
+    {
+      "id": "f3d81f82-5191-52e5-b174-ba03d94ae70b",
+      "name": "Accept request",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        720,
+        0
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\"accepted\":true}",
+        "options": {
+          "responseCode": 202
+        }
+      }
+    },
+    {
+      "id": "fa16a988-d3e4-5061-9045-8648fec0b916",
+      "name": "Sign route",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const crypto = require('crypto');\nconst input = $input.first().json;\nconst key = $env.LEADRELAY_INTERNAL_SIGNING_KEY;\nconst base = 'http://api:8000';\nif (!key || key.length < 32) throw new Error('Missing local signing key');\nconst path = \"/internal/route\";\nconst payload = ({job_id: input.job_id});\nconst raw = JSON.stringify(payload);\nconst stamp = String(Math.floor(Date.now()/1000));\nconst event = crypto.randomUUID();\nconst message = ['v1', 'POST', path, stamp, event, raw].join('\\n');\nconst signature = 'v1=' + crypto.createHmac('sha256', key).update(message).digest('hex');\nreturn [{json: {url: base + path, raw, job_id: input.job_id,\n  headers: {'Content-Type': 'application/json', 'X-LeadRelay-Timestamp': stamp,\n  'X-LeadRelay-Event': event, 'X-LeadRelay-Signature': signature}}}];"
+      }
+    },
+    {
+      "id": "05e0abcb-4ed6-5ecf-9351-74f61fb57afe",
+      "name": "Route",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1200,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.url }}",
+        "sendHeaders": true,
+        "specifyHeaders": "json",
+        "jsonHeaders": "={{ JSON.stringify($json.headers) }}",
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.raw }}",
+        "options": {
+          "timeout": 10000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "38a55f91-d4f5-5b5b-b71b-76734cfe5bb6",
+      "name": "Eligible",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1440,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "test",
+              "leftValue": "={{ $json.route === 'eligible' }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "f4d73d10-f6b4-5f7e-bce8-29a6501b5862",
+      "name": "01   Capture the enquiry",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -30,
+        -210
+      ],
+      "parameters": {
+        "content": "## 01   Capture the enquiry\nVerify the request and check permission. Only eligible leads enter follow-up.",
+        "width": 720,
+        "height": 140,
+        "color": 4
+      }
+    },
+    {
+      "id": "9b6b9c3e-1401-5263-bdb5-78eb3bcc8a19",
+      "name": "Sign delivery",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1900,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const crypto = require('crypto');\nconst input = $input.first().json;\nconst key = $env.LEADRELAY_INTERNAL_SIGNING_KEY;\nconst base = 'http://api:8000';\nif (!key || key.length < 32) throw new Error('Missing local signing key');\nconst path = \"/internal/deliver\";\nconst payload = ({job_id: input.job_id});\nconst raw = JSON.stringify(payload);\nconst stamp = String(Math.floor(Date.now()/1000));\nconst event = crypto.randomUUID();\nconst message = ['v1', 'POST', path, stamp, event, raw].join('\\n');\nconst signature = 'v1=' + crypto.createHmac('sha256', key).update(message).digest('hex');\nreturn [{json: {url: base + path, raw, job_id: input.job_id,\n  headers: {'Content-Type': 'application/json', 'X-LeadRelay-Timestamp': stamp,\n  'X-LeadRelay-Event': event, 'X-LeadRelay-Signature': signature}}}];"
+      }
+    },
+    {
+      "id": "a831c735-56f7-5656-98d2-50b93a021654",
+      "name": "Deliver",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2140,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.url }}",
+        "sendHeaders": true,
+        "specifyHeaders": "json",
+        "jsonHeaders": "={{ JSON.stringify($json.headers) }}",
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.raw }}",
+        "options": {
+          "timeout": 10000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Signed webhook": {
+      "main": [
+        [
+          {
+            "node": "Verify raw signature",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify raw signature": {
+      "main": [
+        [
+          {
+            "node": "Valid signature",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Valid signature": {
+      "main": [
+        [
+          {
+            "node": "Accept request",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reject request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Accept request": {
+      "main": [
+        [
+          {
+            "node": "Sign route",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sign route": {
+      "main": [
+        [
+          {
+            "node": "Route",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route": {
+      "main": [
+        [
+          {
+            "node": "Eligible",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Eligible": {
+      "main": [
+        [
+          {
+            "node": "Sign delivery",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sign delivery": {
+      "main": [
+        [
+          {
+            "node": "Deliver",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "UTC",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveExecutionProgress": false,
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "tags": [],
+  "id": "LeadRelayLocal01"
+}

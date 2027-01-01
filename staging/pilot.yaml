@@ -1,0 +1,14 @@
+# Only the pilot API needs outbound access. No host ports or public routes.
+services:
+  api:
+    networks: [default, crm]
+    environment:
+      LR_PILOT: hubspot
+    secrets: [hubspot]
+    volumes:
+      - ./pilot.py:/app/pilot.py:ro
+secrets:
+  hubspot:
+    environment: LR_HUBSPOT_KEY
+networks:
+  crm: {}

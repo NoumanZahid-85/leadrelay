@@ -1,36 +1,75 @@
-# LeadRelay
+﻿# LeadRelay
 
-**Turn missed calls into booked visits.**
+**Give every missed inquiry a next step.**
 
-When your team is out on a job, the next caller still needs an answer. LeadRelay shows how a service business can respond, collect the details and pass a conversation to a person when it matters.
+When a plumber is on site or an HVAC crew is out on a call, a voicemail or web request can sit unanswered. LeadRelay gives home-service teams and the agencies supporting them one inbox to see who needs a reply, what the customer needs and when a dispatcher should take over.
 
-## [Try the interactive demo →](https://leadrelay.172-198-142-47.sslip.io/)
+[**Open the interactive demo**](https://leadrelay.172-198-142-47.sslip.io/) · [See the pilot evidence](#pilot-evidence) · [Run locally](#run-locally)
 
-No sign-up required. Choose a plumbing, HVAC or cleaning business and see the conversation from both sides.
+**Try it in a minute.** Choose a sample business, select **Book a visit** and press **Play**. Watch the reminder disappear when the customer replies. In **Demo studio**, ask to speak to a person, then select **Take over** to respond as the dispatcher.
 
-### Try it in one minute
+![Demo inbox showing a plumbing inquiry, customer reply and cancelled reminder](docs/assets/owner-inbox.png)
 
-1. **Recover a missed call.** In the inbox, select **Book a visit** and press **Play**. Watch the customer confirm a time and the reminder disappear.
-2. **Talk to the receptionist.** Open **Demo studio** and ask “What are your hours?” or “How much does a visit cost?”
-3. **Bring in a person.** Type “I want to speak to a person.” Read the summary, select **Take over** and send a reply as the dispatcher.
-4. **Make it yours.** In **Settings**, change the business name, greeting, service area and pricing answer. Save and start a new chat.
+## From inquiry to handoff
 
-### What your team can see
-
-| When a customer… | Your team sees… |
+| Situation | What the team sees |
 | --- | --- |
-| Misses a connection | A callback opportunity in the inbox |
-| Replies to a message | The conversation and a canceled reminder |
-| Asks for a person | The request, recent messages and assigned dispatcher |
-| Confirms a time | A sample booking and an optional Google Calendar draft |
-| Opts out | A clear stop on further messages |
+| A missed call during a job | A callback opportunity with message permission checked before outreach |
+| A web inquiry arrives twice | One lead and one initial job for the same event ID |
+| A customer replies or asks for a person | The reminder stops. A dispatcher can review the conversation and take over. |
+| A customer sends STOP | The lead is marked opted out and further automated follow-up is suppressed. |
 
-### A setup tailored to your business
+```mermaid
+flowchart TD
+    A[Incoming inquiry] --> B{Qualified and permitted?}
+    B -->|Needs review| H[Human handoff]
+    B -->|Yes| C[FastAPI and PostgreSQL]
+    C --> D[Outbox worker]
+    D --> E[n8n workflow]
+    E --> F[CRM update]
+    F --> G[WhatsApp reply]
+    G --> I{Customer response}
+    I -->|No reply| J[Eligible follow-up]
+    I -->|Reply or STOP| K[Cancel reminder]
+    I -->|Requests help| H
+    E -->|Unavailable| R[Retry from durable outbox]
+    R --> D
+    R -->|Attempts exhausted| H
+    G -->|Outcome uncertain| L[Check provider status]
+    L -->|Unresolved| H
+```
 
-The **$1,100 single-location setup** includes a branded greeting, approved answers, a follow-up sequence, staff handoff, booking configuration, testing and team training. We confirm compatibility with your existing services before you commit. Ongoing service fees and custom integrations are separate.
+The diagram shows the intended customer journey. The CRM workflow and WhatsApp adapter are tested separately. The public demo uses fictional conversations and simulated bookings.
 
-### Before you start
+**Recovery.** The API saves the lead and pending work together. Replaying the same event reuses its receipt. Conflicting data under that ID is rejected. If n8n is unavailable, the worker retries stored jobs. An uncertain send waits for reconciliation to avoid a second message.
 
-Use fictional information. The demo simulates conversations and appointments. It sends no texts or emails, and it does not dispatch a technician. Opening a calendar draft leaves the demo. Only save it if you want a sample event on your calendar.
+**Business boundaries.** The service scopes records and job lookups to the configured business. An agency rollout still needs authenticated staff access and verified tenant configuration for each client.
 
-[Open LeadRelay](https://leadrelay.172-198-142-47.sslip.io/)
+## Pilot evidence
+
+![Sanitized staging report showing HubSpot confirmation and cancellation after a simulated reply](docs/assets/crm.png)
+
+| Check | Observed result |
+| --- | --- |
+| HubSpot test account | One fictional inquiry qualified and a contact was confirmed. The simulated response took 4 seconds. The simulated reply cancelled the reminder. |
+| Local PostgreSQL and n8n rehearsal | Three receipts, two mock CRM records, two simulated messages and zero pending jobs. The expired case went to review. |
+| Focused automated checks | 22 passed across staging, HubSpot and WhatsApp, including duplicate callbacks, STOP and uncertain sends. Provider calls were mocked. |
+| WhatsApp | Private webhook verification passed. An unsigned request returned HTTP 401. Live delivery remains unverified. |
+
+**Before customer use**, connect approved intake sources, confirm sender eligibility and billing, configure consent and message templates, verify end-to-end delivery, and assign staff to monitor exceptions.
+
+## Run locally
+
+The dashboard uses React, TypeScript and Vite. FastAPI and SQLAlchemy use SQLite for local demos and PostgreSQL in the Docker staging setup.
+
+On Windows with Python 3.13, uv and Node.js 26, run these commands from a fresh checkout in separate PowerShell windows.
+
+```powershell
+./scripts/dev.ps1
+```
+
+```powershell
+./scripts/dashboard.ps1 -Install
+```
+
+Open the [local inbox](http://127.0.0.1:5173/). The default setup uses mock providers. See the [n8n workflow](staging/ingest.json), [staging configuration](staging/compose.yaml) and [dashboard credits](docs/CREDITS.md).
