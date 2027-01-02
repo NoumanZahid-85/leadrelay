@@ -1,4 +1,4 @@
-﻿# LeadRelay
+# LeadRelay
 
 **Give every missed inquiry a next step.**
 
@@ -21,25 +21,23 @@ When a plumber is on site or an HVAC crew is out on a call, a voicemail or web r
 
 ```mermaid
 flowchart TD
-    A[Incoming inquiry] --> B{Qualified and permitted?}
-    B -->|Needs review| H[Human handoff]
-    B -->|Yes| C[FastAPI and PostgreSQL]
-    C --> D[Outbox worker]
-    D --> E[n8n workflow]
-    E --> F[CRM update]
-    F --> G[WhatsApp reply]
-    G --> I{Customer response}
-    I -->|No reply| J[Eligible follow-up]
-    I -->|Reply or STOP| K[Cancel reminder]
-    I -->|Requests help| H
-    E -->|Unavailable| R[Retry from durable outbox]
-    R --> D
-    R -->|Attempts exhausted| H
-    G -->|Outcome uncertain| L[Check provider status]
-    L -->|Unresolved| H
+    A[Signed synthetic inquiry] --> B[FastAPI on Azure]
+    B --> C[(Neon PostgreSQL and outbox)]
+    C --> D[Event-driven worker]
+    D --> E[n8n signed webhook]
+    E --> F{API qualification}
+    F -->|Eligible| G[HubSpot test contact]
+    F -->|Needs review| H[Staff handoff]
+    G --> I[Simulated reply and reminder]
+    I --> J[Reply or opt-out cancels pending work]
+    E -->|Timeout| K[Bounded retry from outbox]
+    K --> D
+    K -->|Exhausted| H
 ```
 
-The diagram shows the intended customer journey. The CRM workflow and WhatsApp adapter are tested separately. The public demo uses fictional conversations and simulated bookings.
+[API health](https://leadrelay.172-198-142-47.sslip.io/pilot/health) ? [n8n editor](https://n8n.172-198-142-47.sslip.io/workflow/kztPwH5D0tBc3v8e) ? [Execution history](https://n8n.172-198-142-47.sslip.io/workflow/kztPwH5D0tBc3v8e/executions) (owner login required)
+
+The public dashboard runs a separate simulation. In staging, n8n calls signed FastAPI routes and the API writes to HubSpot. The worker wakes on new work, scheduled deadlines and startup. It does not poll Neon while idle. WhatsApp is outside this flow.
 
 **Recovery.** The API saves the lead and pending work together. Replaying the same event reuses its receipt. Conflicting data under that ID is rejected. If n8n is unavailable, the worker retries stored jobs. An uncertain send waits for reconciliation to avoid a second message.
 
@@ -47,20 +45,23 @@ The diagram shows the intended customer journey. The CRM workflow and WhatsApp a
 
 ## Pilot evidence
 
-![Sanitized staging report showing HubSpot confirmation and cancellation after a simulated reply](docs/assets/crm.png)
-
-| Check | Observed result |
+| Cloud check | Observed result |
 | --- | --- |
-| HubSpot test account | One fictional inquiry qualified and a contact was confirmed. The simulated response took 4 seconds. The simulated reply cancelled the reminder. |
-| Local PostgreSQL and n8n rehearsal | Three receipts, two mock CRM records, two simulated messages and zero pending jobs. The expired case went to review. |
-| Focused automated checks | 22 passed across staging, HubSpot and WhatsApp, including duplicate callbacks, STOP and uncertain sends. Provider calls were mocked. |
-| WhatsApp | Private webhook verification passed. An unsigned request returned HTTP 401. Live delivery remains unverified. |
+| Signed intake and replay | Two submissions with the same event ID returned the same receipt. Neon held one fictional missed-call inquiry. |
+| HubSpot | One matching **LeadRelay Pilot** contact. Its identifier matched the Neon record. |
+| n8n | Initial delivery calls timed out. The contact persisted and [execution 54](https://n8n.172-198-142-47.sslip.io/workflow/kztPwH5D0tBc3v8e/executions/54) completed the simulated reminder. |
+| Suppression | The reminder had already run. Separate controlled reply and opt-out events each cancelled a temporary pending job. After both pilot containers restarted, the same lead remained opted out with no pending jobs. |
+| WhatsApp | Callback verification passed previously. Real inbound delivery, outbound reply and STOP remain unverified. |
+
+**Earlier local rehearsal.** This screenshot shows the separate run where a reply arrived before the reminder.
+
+![Sanitized local report showing HubSpot confirmation and reminder cancellation](docs/assets/crm.png)
 
 **Before customer use**, connect approved intake sources, confirm sender eligibility and billing, configure consent and message templates, verify end-to-end delivery, and assign staff to monitor exceptions.
 
 ## Run locally
 
-The dashboard uses React, TypeScript and Vite. FastAPI and SQLAlchemy use SQLite for local demos and PostgreSQL in the Docker staging setup.
+The dashboard uses React, TypeScript and Vite. FastAPI and SQLAlchemy use SQLite for local demos and Neon PostgreSQL for the [cloud pilot](staging/cloud.yaml).
 
 On Windows with Python 3.13, uv and Node.js 26, run these commands from a fresh checkout in separate PowerShell windows.
 

@@ -1,0 +1,40 @@
+name: leadrelay-pilot
+x-base: &base
+  image: leadrelay-pilot:local
+  restart: unless-stopped
+  mem_limit: 144m
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+  env_file:
+    - path: ./shared.env
+      format: raw
+  volumes: &mounts
+    - ./runtime.py:/app/runtime.py:ro
+    - ./cloud.py:/app/cloud.py:ro
+    - ./wake:/wake
+  logging:
+    options: {max-size: "2m", max-file: "2"}
+services:
+  api:
+    <<: *base
+    build: ../backend
+    env_file:
+      - path: ./shared.env
+        format: raw
+      - path: ./api.env
+        format: raw
+    environment:
+      LR_PILOT: hubspot
+      BUSINESS_ID: fictional-shop
+    volumes:
+      - ./runtime.py:/app/runtime.py:ro
+      - ./cloud.py:/app/cloud.py:ro
+      - ./wake:/wake
+      - ./hubspot.secret:/run/secrets/hubspot:ro
+    ports: ["127.0.0.1:18734:8000"]
+    command: ["uvicorn", "cloud:api", "--factory", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]
+  worker:
+    <<: *base
+    environment:
+      PILOT_WEBHOOK: https://n8n.172-198-142-47.sslip.io/webhook/leadrelay-pilot-ingest
+    command: ["python", "cloud.py"]

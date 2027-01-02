@@ -65,3 +65,6 @@ docs/assets/*
 *.crt
 **/.env.*
 !**/.env.example
+staging/*.env
+*.secret
+staging/wake/
