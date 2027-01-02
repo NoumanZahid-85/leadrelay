@@ -47,11 +47,11 @@ The public dashboard runs a separate simulation. In staging, n8n calls signed Fa
 
 | Cloud check | Observed result |
 | --- | --- |
-| Signed intake and replay | Two submissions with the same event ID returned the same receipt. Neon held one fictional missed-call inquiry. |
+| Signed intake and replay | Signed replays of the same event returned the original receipt. Neon held one fictional missed-call inquiry. |
 | HubSpot | One matching **LeadRelay Pilot** contact. Its identifier matched the Neon record. |
 | n8n | Initial delivery calls timed out. The contact persisted and [execution 54](https://n8n.172-198-142-47.sslip.io/workflow/kztPwH5D0tBc3v8e/executions/54) completed the simulated reminder. |
 | Suppression | The reminder had already run. Separate controlled reply and opt-out events each cancelled a temporary pending job. After both pilot containers restarted, the same lead remained opted out with no pending jobs. |
-| WhatsApp | Callback verification passed previously. Real inbound delivery, outbound reply and STOP remain unverified. |
+| WhatsApp | Disabled. Meta rejected the saved access token (error 190). Live inbound messages, delivery and STOP remain unverified. |
 
 **Earlier local rehearsal.** This screenshot shows the separate run where a reply arrived before the reminder.
 
@@ -73,4 +73,4 @@ On Windows with Python 3.13, uv and Node.js 26, run these commands from a fresh 
 ./scripts/dashboard.ps1 -Install
 ```
 
-Open the [local inbox](http://127.0.0.1:5173/). The default setup uses mock providers. See the [n8n workflow](staging/ingest.json), [staging configuration](staging/compose.yaml) and [dashboard credits](docs/CREDITS.md).
+Open the [local inbox](http://127.0.0.1:5173/). The default setup uses mock providers. See the [n8n workflow](staging/ingest.json), [cloud deployment](staging/cloud.yaml) and [dashboard credits](docs/CREDITS.md).
